@@ -1,18 +1,24 @@
-
 package com.marketplatform.marketdataprocessor.consumer;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.marketplatform.marketdataprocessor.model.MarketEvent;
+import com.marketplatform.marketdataprocessor.service.MarketDataService;
+
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Service;
 
 @Service
 public class MarketDataConsumer {
-    
-    private final ObjectMapper objectMapper = new ObjectMapper();
 
-    public MarketDataConsumer() {
-        System.out.println("MarketDataConsumer bean created!");
+    private final ObjectMapper objectMapper;
+    private final MarketDataService marketDataService;
+
+    public MarketDataConsumer(
+            ObjectMapper objectMapper,
+            MarketDataService marketDataService) {
+
+        this.objectMapper = objectMapper;
+        this.marketDataService = marketDataService;
     }
 
     @KafkaListener(
@@ -27,15 +33,12 @@ public class MarketDataConsumer {
                 MarketEvent.class
             );
 
-            System.out.println("========== MARKET EVENT ==========");
-            System.out.println("Stock Symbol : " + event.getSymbol());
-            System.out.println("Price        : " + event.getPrice());
-            System.out.println("Volume       : " + event.getVolume());
-            System.out.println("Timestamp    : " + event.getTimestamp());
-            System.out.println("==================================");
+            marketDataService.processMarketEvent(event);
 
         } catch (Exception e) {
-            System.err.println("Error processing market event: " + e.getMessage());
+            System.err.println(
+                "Error processing market event: " + e.getMessage()
+            );
         }
     }
 }
