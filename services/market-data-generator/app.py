@@ -3,9 +3,14 @@ import json
 import random
 import time
 import uuid
+import os
 from datetime import datetime, timezone
 from kafka import KafkaProducer
 
+bootstrap_servers = os.getenv(
+    "KAFKA_BOOTSTRAP_SERVERS",
+    "localhost:9092"
+)
 
 # Initial stock prices (simulated)
 stocks = {
@@ -50,17 +55,13 @@ def main():
 
     print("Connecting to Kafka...")
 
-    producer = KafkaProducer(
-        bootstrap_servers=["localhost:9092"],
-
+producer = KafkaProducer(
+    bootstrap_servers=bootstrap_servers,
         key_serializer=lambda key: key.encode("utf-8"),
-
         value_serializer=lambda value: json.dumps(value).encode("utf-8"),
-
         acks="all",
-
         retries=5
-    )
+)
 
     print("Connected to Kafka!")
     print("Publishing market data events...")
