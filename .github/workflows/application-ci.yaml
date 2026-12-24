@@ -48,7 +48,7 @@ jobs:
           java-version: "17"
           distribution: "temurin"
           cache: maven
-          cache-dependency-path: pom.xml
+          cache-dependency-path: services/market-data-processor/pom.xml
 
       - name: Run Maven tests
         working-directory: services/market-data-processor
