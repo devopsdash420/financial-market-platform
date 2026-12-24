@@ -38,6 +38,27 @@ jobs:
     name: Java Processor Tests
     runs-on: ubuntu-latest
 
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: market_platform
+          POSTGRES_USER: market_user
+          POSTGRES_PASSWORD: local_dev_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U market_user -d market_platform"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://localhost:5432/market_platform
+      SPRING_DATASOURCE_USERNAME: market_user
+      SPRING_DATASOURCE_PASSWORD: local_dev_password
+      KAFKA_BOOTSTRAP_SERVERS: localhost:9092
+
     steps:
       - name: Checkout source code
         uses: actions/checkout@v4
