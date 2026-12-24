@@ -7,12 +7,13 @@ import os
 from datetime import datetime, timezone
 from kafka import KafkaProducer
 
+# Get Kafka address from environment variable
 bootstrap_servers = os.getenv(
     "KAFKA_BOOTSTRAP_SERVERS",
     "localhost:9092"
 )
 
-# Initial stock prices (simulated)
+# Initial simulated stock prices
 stocks = {
     "AAPL": 250.00,
     "MSFT": 425.00,
@@ -28,16 +29,16 @@ def generate_market_data():
 
     for symbol, current_price in stocks.items():
 
-        # Generate a random price movement
+        # Generate random price movement
         price_change = random.uniform(-0.5, 0.5)
 
-        # Calculate the updated price
+        # Calculate updated stock price
         new_price = current_price * (1 + price_change / 100)
 
-        # Update the stock price
+        # Update stock price
         stocks[symbol] = round(new_price, 2)
 
-        # Create a market event
+        # Create market event
         event = {
             "event_id": str(uuid.uuid4()),
             "symbol": symbol,
@@ -55,18 +56,19 @@ def main():
 
     print("Connecting to Kafka...")
 
-producer = KafkaProducer(
-    bootstrap_servers=bootstrap_servers,
-        key_serializer=lambda key: key.encode("utf-8"),
-        value_serializer=lambda value: json.dumps(value).encode("utf-8"),
-        acks="all",
-        retries=5
-)
-
-    print("Connected to Kafka!")
-    print("Publishing market data events...")
+    producer = None
 
     try:
+        producer = KafkaProducer(
+            bootstrap_servers=bootstrap_servers,
+            key_serializer=lambda key: key.encode("utf-8"),
+            value_serializer=lambda value: json.dumps(value).encode("utf-8"),
+            acks="all",
+            retries=5
+        )
+
+        print("Connected to Kafka!")
+        print("Publishing market data events...")
 
         while True:
 
@@ -92,12 +94,17 @@ producer = KafkaProducer(
             time.sleep(2)
 
     except KeyboardInterrupt:
-
         print("Stopping market data generator...")
 
-    finally:
+    except Exception as e:
+        print(f"Market data generator error: {e}")
+        raise
 
-        producer.flush()
-        producer.close()
+    finally:
+        if producer is not None:
+            producer.flush()
+            producer.close()
+
+
 if __name__ == "__main__":
     main()
