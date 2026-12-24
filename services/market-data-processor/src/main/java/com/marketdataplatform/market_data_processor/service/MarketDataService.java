@@ -1,30 +1,47 @@
 package com.marketplatform.marketdataprocessor.service;
 
+import com.marketplatform.marketdataprocessor.model.MarketDataEntity;
 import com.marketplatform.marketdataprocessor.model.MarketEvent;
+import com.marketplatform.marketdataprocessor.repository.MarketDataRepository;
+
 import org.springframework.stereotype.Service;
+import java.time.OffsetDateTime;
 
 @Service
 public class MarketDataService {
 
+    private final MarketDataRepository marketDataRepository;
+
+    public MarketDataService(MarketDataRepository marketDataRepository) {
+        this.marketDataRepository = marketDataRepository;
+    }
+
     public void processMarketEvent(MarketEvent event) {
 
-        // Basic validation
         if (event.getSymbol() == null || event.getSymbol().isBlank()) {
-            System.out.println("Invalid market event: Missing stock symbol");
+            System.out.println("Invalid event: Missing stock symbol");
             return;
         }
 
         if (event.getPrice() <= 0) {
-            System.out.println("Invalid market event: Invalid price");
+            System.out.println("Invalid event: Invalid price");
             return;
         }
 
-        // Process valid event
-        System.out.println("========== PROCESSED MARKET EVENT ==========");
-        System.out.println("Stock Symbol : " + event.getSymbol());
-        System.out.println("Price        : " + event.getPrice());
-        System.out.println("Volume       : " + event.getVolume());
-        System.out.println("Timestamp    : " + event.getTimestamp());
-        System.out.println("=============================================");
+        MarketDataEntity entity = new MarketDataEntity();
+
+        entity.setEventId(event.getEvent_id());
+        entity.setSymbol(event.getSymbol());
+        entity.setPrice(event.getPrice());
+        entity.setVolume(event.getVolume());
+        entity.setEventTimestamp(
+            OffsetDateTime.parse(event.getTimestamp())
+        );
+
+        marketDataRepository.save(entity);
+
+        System.out.println(
+            "Market event saved successfully: " + event.getSymbol()
+        );
     }
 }
