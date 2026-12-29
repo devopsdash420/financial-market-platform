@@ -144,3 +144,102 @@ jobs:
       - name: Display Quality Gate Result
         run: |
           echo "Quality Gate: ${{ steps.quality-gate.outputs.quality-gate-status }}"
+
+
+  
+  docker-build:
+    name: Build, Scan and Push to ECR
+    runs-on: ubuntu-latest
+
+    needs: [trivy-scan, sonarqube-analysis]
+
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+
+    permissions:
+      contents: read
+      id-token: write
+
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION }}
+      AWS_ROLE_ARN: ${{ vars.AWS_ROLE_ARN }}
+      ECR_REGISTRY: ${{ vars.ECR_REGISTRY }}
+      ECR_GENERATOR_REPOSITORY: ${{ vars.ECR_GENERATOR_REPOSITORY }}
+      ECR_PROCESSOR_REPOSITORY: ${{ vars.ECR_PROCESSOR_REPOSITORY }}
+
+    steps:
+      - name: Checkout source code
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      # Build Python image
+      - name: Build Python Generator Image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./services/market-data-generator
+          file: ./services/market-data-generator/Dockerfile
+          push: false
+          load: true
+          tags: financial-market-generator:${{ github.sha }}
+
+      # Build Java image
+      - name: Build Java Processor Image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./services/market-data-processor
+          file: ./services/market-data-processor/Dockerfile
+          push: false
+          load: true
+          tags: financial-market-processor:${{ github.sha }}
+
+      # Scan Python image
+      - name: Scan Python Docker Image
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: image
+          image-ref: financial-market-generator:${{ github.sha }}
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          format: table
+          exit-code: '0'
+
+      # Scan Java image
+      - name: Scan Java Docker Image
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: image
+          image-ref: financial-market-processor:${{ github.sha }}
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          format: table
+          exit-code: '0'
+
+      # Authenticate with AWS
+      - name: Configure AWS Credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ env.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      # Login to ECR
+      - name: Login to Amazon ECR
+        uses: aws-actions/amazon-ecr-login@v2
+
+      # Push Python image
+      - name: Push Python Image to ECR
+        run: |
+          docker tag financial-market-generator:${GITHUB_SHA} \
+            ${ECR_REGISTRY}/${ECR_GENERATOR_REPOSITORY}:${GITHUB_SHA}
+
+          docker push \
+            ${ECR_REGISTRY}/${ECR_GENERATOR_REPOSITORY}:${GITHUB_SHA}
+
+      # Push Java image
+      - name: Push Java Image to ECR
+        run: |
+          docker tag financial-market-processor:${GITHUB_SHA} \
+            ${ECR_REGISTRY}/${ECR_PROCESSOR_REPOSITORY}:${GITHUB_SHA}
+
+          docker push \
+            ${ECR_REGISTRY}/${ECR_PROCESSOR_REPOSITORY}:${GITHUB_SHA}
